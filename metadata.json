@@ -1,0 +1,6 @@
+{
+  "name": "Wise Design",
+  "description": "Faithful reconstruction of the Wise Design showcase with animated typography, color-room transitions, floating card, and pure white media frames.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
