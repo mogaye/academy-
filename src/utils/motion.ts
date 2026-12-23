@@ -1,5 +1,3 @@
-import type { SearchEntry } from '../data/designSystem';
-
 export function nextCycleIndex(current: number, length: number): number {
   if (length <= 0) {
     return 0;
@@ -21,7 +19,7 @@ export function computeCardTilt(
   pointerY: number,
   width: number,
   height: number,
-  maxDeg = 10
+  maxDeg = 8
 ): { rotateX: number; rotateY: number } {
   if (width <= 0 || height <= 0) {
     return { rotateX: 0, rotateY: 0 };
@@ -46,15 +44,23 @@ export function computeScrollProgress(
   return clamp((viewportHeight - rectTop) / total, 0, 1);
 }
 
-export function filterSearchEntries(entries: SearchEntry[], query: string): SearchEntry[] {
-  const cleaned = query.trim().toLowerCase();
-  if (!cleaned) {
-    return entries.slice(0, 8);
+export function computePageProgress(
+  scrollY: number,
+  scrollHeight: number,
+  viewportHeight: number
+): number {
+  const maxScroll = Math.max(scrollHeight - viewportHeight, 0);
+  if (maxScroll === 0) {
+    return 0;
   }
-  return entries.filter((entry) => {
-    const haystack = [entry.title, entry.category, entry.detail, entry.value ?? '']
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(cleaned);
-  });
+  return clamp(scrollY / maxScroll, 0, 1);
+}
+
+export function computeHorizontalDrift(
+  progress: number,
+  amplitudePx: number,
+  direction: 1 | -1
+): number {
+  const centered = clamp(progress, 0, 1) - 0.5;
+  return Number((centered * amplitudePx * direction).toFixed(2));
 }

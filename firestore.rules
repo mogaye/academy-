@@ -1,0 +1,326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== Shared Primitives =====
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'momodream2003@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
+    }
+
+    // ===== Entity Validation Blueprints =====
+    function isValidAcademy(data) {
+      return data.keys().hasAll(['id', 'name', 'tagline', 'bg', 'surface', 'ink', 'accent', 'secondary', 'archived', 'updatedAt', 'updatedBy']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'shortName', 'tagline', 'description', 'universeLabel',
+          'bg', 'surface', 'ink', 'accent', 'secondary',
+          'displayFont', 'bodyFont', 'radius', 'dark', 'archived',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('shortName' in data) || (data.shortName is string && data.shortName.size() <= 40)) &&
+        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 180 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 800)) &&
+        (!('universeLabel' in data) || (data.universeLabel is string && data.universeLabel.size() <= 120)) &&
+        isHexColor(data.bg) &&
+        isHexColor(data.surface) &&
+        isHexColor(data.ink) &&
+        isHexColor(data.accent) &&
+        isHexColor(data.secondary) &&
+        (!('displayFont' in data) || (data.displayFont is string && data.displayFont.size() <= 80)) &&
+        (!('bodyFont' in data) || (data.bodyFont is string && data.bodyFont.size() <= 80)) &&
+        (!('radius' in data) || data.radius in ['sharp', 'editorial', 'soft']) &&
+        (!('dark' in data) || data.dark is bool) &&
+        data.archived is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    function isValidMiniSite(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'academyId', 'title', 'tagline', 'level', 'durationHours',
+          'status', 'bg', 'surface', 'ink', 'accent', 'secondary', 'version',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'academyId', 'title', 'tagline', 'description',
+          'level', 'durationHours', 'status',
+          'bg', 'surface', 'ink', 'accent', 'secondary',
+          'displayFont', 'bodyFont', 'heroLayout', 'motionStyle', 'pattern',
+          'radius', 'dark', 'version', 'updatedAt', 'updatedBy'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.slug) &&
+        isValidId(data.academyId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1000)) &&
+        data.level in ['Débutant', 'Intermédiaire', 'Avancé'] &&
+        data.durationHours is number && data.durationHours >= 1 && data.durationHours <= 400 &&
+        data.status in ['published', 'draft', 'archived'] &&
+        isHexColor(data.bg) &&
+        isHexColor(data.surface) &&
+        isHexColor(data.ink) &&
+        isHexColor(data.accent) &&
+        isHexColor(data.secondary) &&
+        (!('displayFont' in data) || (data.displayFont is string && data.displayFont.size() <= 80)) &&
+        (!('bodyFont' in data) || (data.bodyFont is string && data.bodyFont.size() <= 80)) &&
+        (!('heroLayout' in data) || data.heroLayout in ['split-visual', 'centered-editorial', 'terminal-frame', 'poster-bold', 'lab-canvas']) &&
+        (!('motionStyle' in data) || data.motionStyle in ['calm-rise', 'precision-slide', 'curtain-scale', 'crisp-snap']) &&
+        (!('pattern' in data) || data.pattern in ['grid', 'dots', 'lines', 'radial', 'none']) &&
+        (!('radius' in data) || data.radius in ['sharp', 'editorial', 'soft']) &&
+        (!('dark' in data) || data.dark is bool) &&
+        data.version is number && data.version >= 1 &&
+        data.updatedAt is timestamp &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    function isValidRevision(data) {
+      return data.keys().hasAll(['siteId', 'version', 'snapshot', 'createdAt', 'createdBy']) &&
+        data.keys().hasOnly(['siteId', 'version', 'snapshot', 'note', 'createdAt', 'createdBy']) &&
+        isValidId(data.siteId) &&
+        data.version is number && data.version >= 1 &&
+        data.snapshot is map &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+        data.createdAt is timestamp &&
+        data.createdBy is string && data.createdBy == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProgress(data, userId, siteId) {
+      return data.keys().hasAll([
+          'ownerId', 'siteId', 'academyId',
+          'completedLessons', 'completedExercises', 'completedProjectSteps',
+          'percent', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'siteId', 'academyId',
+          'completedLessons', 'completedExercises', 'completedProjectSteps',
+          'quizScore', 'quizPassed', 'notes', 'lastLessonId', 'percent', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        isValidId(data.siteId) && data.siteId == siteId &&
+        isValidId(data.academyId) &&
+        isBoundedStringList(data.completedLessons, 100) &&
+        isBoundedStringList(data.completedExercises, 100) &&
+        isBoundedStringList(data.completedProjectSteps, 50) &&
+        (!('quizScore' in data) || (data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 100)) &&
+        (!('quizPassed' in data) || data.quizPassed is bool) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000)) &&
+        (!('lastLessonId' in data) || (data.lastLessonId is string && data.lastLessonId.size() <= 80)) &&
+        data.percent is number && data.percent >= 0 && data.percent <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.keys().hasAll(['ownerId', 'siteId', 'title', 'kind', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'siteId', 'title', 'kind', 'createdAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        isValidId(data.siteId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.kind in ['site', 'resource'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll(['ownerId', 'label', 'done', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'label', 'targetDate', 'done', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 180 &&
+        (!('targetDate' in data) || (data.targetDate is string && data.targetDate.size() <= 32)) &&
+        data.done is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data, userId, certId) {
+      return data.keys().hasAll(['ownerId', 'siteId', 'siteTitle', 'academyName', 'holderName', 'score', 'issuedAt']) &&
+        data.keys().hasOnly(['ownerId', 'siteId', 'siteTitle', 'academyName', 'holderName', 'score', 'issuedAt']) &&
+        data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        isValidId(data.siteId) && data.siteId == certId &&
+        data.siteTitle is string && data.siteTitle.size() >= 1 && data.siteTitle.size() <= 140 &&
+        data.academyName is string && data.academyName.size() >= 1 && data.academyName.size() <= 100 &&
+        data.holderName is string && data.holderName.size() >= 1 && data.holderName.size() <= 120 &&
+        data.score is number && data.score >= 60 && data.score <= 100 &&
+        data.issuedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorId', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+        data.actorId is string && data.actorId == request.auth.uid &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetType in ['academy', 'minisite', 'revision'] &&
+        isValidId(data.targetId) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240 &&
+        data.createdAt is timestamp;
+    }
+
+    // ===== Academies =====
+    match /academies/{academyId} {
+      allow get: if isValidId(academyId);
+      allow list: if resource.data.archived == false || isAdmin();
+      allow create: if isAdmin() && isValidId(academyId) && isValidAcademy(incoming()) && incoming().id == academyId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(academyId) && isValidAcademy(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(academyId);
+    }
+
+    // ===== Mini-sites & Revisions =====
+    match /minisites/{siteId} {
+      allow get: if isValidId(siteId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(siteId) && isValidMiniSite(incoming()) && incoming().id == siteId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(siteId) && isValidMiniSite(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(siteId);
+
+      match /revisions/{revisionId} {
+        allow get: if isAdmin() && isValidId(siteId) && isValidId(revisionId);
+        allow list: if isAdmin() && isValidId(siteId);
+        allow create: if isAdmin() && isValidId(siteId) && isValidId(revisionId) &&
+          isValidRevision(incoming()) &&
+          incoming().siteId == siteId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/minisites/$(siteId));
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== Admin Allowlist =====
+    match /admins/{adminUid} {
+      allow get: if isAdmin() && isValidId(adminUid);
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // ===== Audit Logs (Append-only) =====
+    match /auditLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ===== Learner Private Space (PII & Cross-Site Progress) =====
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /progress/{siteId} {
+        allow get: if isValidId(userId) && isValidId(siteId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(siteId) &&
+          isValidProgress(incoming(), userId, siteId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(siteId) &&
+          isValidProgress(incoming(), userId, siteId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().siteId == existing().siteId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'academyId', 'completedLessons', 'completedExercises', 'completedProjectSteps',
+            'quizScore', 'quizPassed', 'notes', 'lastLessonId', 'percent', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(siteId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(bookmarkId) &&
+          isValidBookmark(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(bookmarkId);
+      }
+
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId) &&
+          isValidGoal(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId) &&
+          isValidGoal(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'targetDate', 'done', 'updatedAt']);
+        allow delete: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(goalId);
+      }
+
+      match /certificates/{certId} {
+        allow get: if isValidId(userId) && isValidId(certId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isVerified() && isOwner(userId) && isValidId(userId) && isValidId(certId) &&
+          isValidCertificate(incoming(), userId, certId) &&
+          incoming().issuedAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

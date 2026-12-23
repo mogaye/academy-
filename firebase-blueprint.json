@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "AcademyOverride": {
+      "title": "AcademyOverride",
+      "description": "Admin-managed academy customization or newly created academy record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "universeLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "bg": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "surface": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ink": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accent": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "secondary": { "type": "string", "minLength": 4, "maxLength": 9, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "displayFont": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bodyFont": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "radius": { "type": "string", "enum": ["sharp", "editorial", "soft"] },
+        "dark": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "name", "tagline", "bg", "surface", "ink", "accent", "secondary", "updatedAt", "updatedBy"]
+    },
+    "MiniSiteOverride": {
+      "title": "MiniSiteOverride",
+      "description": "Independent configuration override or custom mini-site record managed from Admin Studio.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "level": { "type": "string", "enum": ["Débutant", "Intermédiaire", "Avancé"] },
+        "durationHours": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft", "archived"] },
+        "bg": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "surface": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ink": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "secondary": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "displayFont": { "type": "string", "maxLength": 80 },
+        "bodyFont": { "type": "string", "maxLength": 80 },
+        "heroLayout": { "type": "string", "enum": ["split-visual", "centered-editorial", "terminal-frame", "poster-bold", "lab-canvas"] },
+        "motionStyle": { "type": "string", "enum": ["calm-rise", "precision-slide", "curtain-scale", "crisp-snap"] },
+        "pattern": { "type": "string", "enum": ["grid", "dots", "lines", "radial", "none"] },
+        "radius": { "type": "string", "enum": ["sharp", "editorial", "soft"] },
+        "dark": { "type": "boolean" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["id", "slug", "academyId", "title", "tagline", "level", "durationHours", "status", "bg", "surface", "ink", "accent", "secondary", "version", "updatedAt", "updatedBy"]
+    },
+    "MiniSiteRevision": {
+      "title": "MiniSiteRevision",
+      "description": "Immutable snapshot of a mini-site configuration for rollback.",
+      "type": "object",
+      "properties": {
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "number" },
+        "snapshot": { "type": "object" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["siteId", "version", "snapshot", "createdAt", "createdBy"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile storing preferences and non-privileged identity info.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "LearnerProgress": {
+      "title": "LearnerProgress",
+      "description": "Per-mini-site learning progress shared across the entire ecosystem.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "academyId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completedLessons": { "type": "array" },
+        "completedExercises": { "type": "array" },
+        "completedProjectSteps": { "type": "array" },
+        "quizScore": { "type": "number" },
+        "quizPassed": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "lastLessonId": { "type": "string", "maxLength": 80 },
+        "percent": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "siteId", "academyId", "completedLessons", "completedExercises", "completedProjectSteps", "percent", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved mini-site or resource bookmark for a learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "kind": { "type": "string", "enum": ["site", "resource"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "siteId", "title", "kind", "createdAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Personal learning objective tracked in the Learner Space.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "targetDate": { "type": "string", "maxLength": 32 },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "done", "createdAt", "updatedAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Issued completion certificate record for a mini-site.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "academyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "holderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "score": { "type": "number" },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "siteId", "siteTitle", "academyName", "holderName", "score", "issuedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin change log entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetType": { "type": "string", "enum": ["academy", "minisite", "revision"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/academies/{academyId}": {
+      "schema": { "$ref": "#/entities/AcademyOverride" },
+      "description": "Publicly readable academy customizations created or edited by admins."
+    },
+    "/minisites/{siteId}": {
+      "schema": { "$ref": "#/entities/MiniSiteOverride" },
+      "description": "Independent mini-site configs. Published entries are publicly readable; admins read/manage all."
+    },
+    "/minisites/{siteId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/MiniSiteRevision" },
+      "description": "Admin-only revision history for rollback."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner/admin isolated learner profile containing email PII."
+    },
+    "/users/{userId}/progress/{siteId}": {
+      "schema": { "$ref": "#/entities/LearnerProgress" },
+      "description": "Cross-site learner progress strictly owned by userId."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Saved mini-sites and resources strictly owned by userId."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "Learner personal objectives strictly owned by userId."
+    },
+    "/users/{userId}/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Issued completion certificates owned by userId (immutable once issued)."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit history."
+    }
+  }
+}

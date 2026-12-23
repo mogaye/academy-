@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { computeScrollProgress, lerp } from '../utils/motion';
+import {
+  computeHorizontalDrift,
+  computePageProgress,
+  computeScrollProgress,
+  lerp,
+} from '../utils/motion';
 
 export function useRevealOnScroll(threshold = 0.14) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -23,7 +28,7 @@ export function useRevealOnScroll(threshold = 0.14) {
           }
         }
       },
-      { threshold, rootMargin: '0px 0px -60px 0px' }
+      { threshold, rootMargin: '0px 0px -50px 0px' }
     );
 
     observer.observe(node);
@@ -52,8 +57,8 @@ export function usePrefersReducedMotion(): boolean {
 }
 
 /**
- * Silky damped requestAnimationFrame scroll parallax.
- * Mutates element transform directly (zero React re-renders per frame).
+ * Silky damped requestAnimationFrame scroll parallax (vertical + optional scale).
+ * Mutates element transform directly for 60fps zero-rerender fluidity.
  */
 export function useSmoothParallax(
   distancePx: number,
@@ -143,4 +148,111 @@ export function useSmoothParallax(
   }, [distancePx, options?.mode, options?.scaleRange, options?.smoothing, reducedMotion]);
 
   return { sectionRef, targetRef };
+}
+
+/**
+ * Horizontal scroll-linked drift for kinetic typography rows and universe layers.
+ */
+export function useHorizontalScrollDrift(
+  amplitudePx: number,
+  direction: 1 | -1 = 1,
+  smoothing = 0.09
+) {
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    const node = rowRef.current;
+    if (!node || reducedMotion) {
+      if (node) node.style.transform = '';
+      return;
+    }
+
+    let currentX = 0;
+    let targetX = 0;
+    let rafId = 0;
+    let running = false;
+
+    const computeTarget = () => {
+      const rect = node.getBoundingClientRect();
+      const progress = computeScrollProgress(rect.top, rect.height, window.innerHeight);
+      targetX = computeHorizontalDrift(progress, amplitudePx, direction);
+    };
+
+    const tick = () => {
+      currentX = lerp(currentX, targetX, smoothing);
+      node.style.transform = `translate3d(${currentX.toFixed(2)}px, 0, 0)`;
+      if (Math.abs(currentX - targetX) > 0.08) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        running = false;
+      }
+    };
+
+    const schedule = () => {
+      computeTarget();
+      if (!running) {
+        running = true;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    computeTarget();
+    currentX = targetX;
+    node.style.transform = `translate3d(${currentX.toFixed(2)}px, 0, 0)`;
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [amplitudePx, direction, smoothing, reducedMotion]);
+
+  return rowRef;
+}
+
+/**
+ * Tracks normalized scroll progress (0..1) and active section id for the adaptive header.
+ */
+export function useScrollNavigation(sectionIds: string[]) {
+  const [activeId, setActiveId] = useState(sectionIds[0] ?? 'identity');
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const progress = computePageProgress(
+        window.scrollY,
+        document.documentElement.scrollHeight,
+        window.innerHeight
+      );
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
+      }
+
+      const probeY = 92;
+      let matched = sectionIds[0] ?? 'identity';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY && rect.bottom > probeY) {
+          matched = id;
+          break;
+        }
+      }
+      setActiveId(matched);
+    };
+
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [sectionIds]);
+
+  return { activeId, progressBarRef };
 }
